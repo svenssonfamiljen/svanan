@@ -147,6 +147,9 @@ html,body{height:100%;margin:0}
     color: #323232;
     max-width: 90vw;
 }
+.leaflet-control-scale {
+    transition: margin-bottom 0.2s ease;
+}
 </style>
 
 </head><body>
@@ -662,7 +665,50 @@ updateEsriCredit();
 if(allBounds) map.fitBounds(allBounds, {padding:[20,20]});
 else if(FIT_BOUNDS) map.fitBounds(FIT_BOUNDS, {padding:[20,20]});
 else map.setView([0,0], 2);
-L.control.scale().addTo(map);
+
+const scaleControl = L.control.scale({
+    position: 'bottomleft',
+    metric: true,
+    imperial: false
+}).addTo(map);
+function adjustScalePosition() {
+    const scale = document.querySelector(
+        '.leaflet-control-scale'
+    );
+
+    const attribution = document.querySelector(
+        '.leaflet-control-attribution'
+    );
+
+    if (!scale || !attribution) return;
+
+    // Återställ först
+    scale.style.marginBottom = '10px';
+
+    const scaleRect = scale.getBoundingClientRect();
+    const attrRect = attribution.getBoundingClientRect();
+
+    // Kontrollera om elementen överlappar
+    const overlap =
+        scaleRect.right > attrRect.left &&
+        scaleRect.left < attrRect.right &&
+        scaleRect.bottom > attrRect.top &&
+        scaleRect.top < attrRect.bottom;
+
+    if (overlap) {
+        const extraHeight =
+            attrRect.height + 12;
+
+        scale.style.marginBottom =
+            extraHeight + 'px';
+    }
+}
+
+// Kör vid start och när kartan förändras
+map.whenReady(adjustScalePosition);
+
+map.on('resize moveend zoomend layeradd layerremove',
+    adjustScalePosition);
 
 // GPS med kontinuerlig positionsuppdatering
 let gpsWatchId = null;
