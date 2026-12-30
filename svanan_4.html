@@ -6,18 +6,150 @@
 <title>Svänan</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="https://unpkg.com/esri-leaflet@3.0.19/dist/esri-leaflet.js"></script>
+
 <style>
 html,body{height:100%;margin:0}
 #map{height:calc(100% - 140px);background:#f0f0f0}
 #footer{height:140px;box-sizing:border-box;border-top:1px solid #ddd;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;font-size:12px;padding:10px 12px;overflow:auto;background:#fff}
 #footer h1{font-size:14px;margin:0 0 6px 0}.row{display:flex;gap:18px;flex-wrap:wrap}.col{min-width:220px}
 .legend-item{display:flex;align-items:center;gap:8px;margin:4px 0}
-.swatch-point{width:12px;height:12px;border-radius:50%;border:2px solid currentColor;box-sizing:border-box}
-.swatch-line{width:18px;height:0;border-top:3px solid currentColor}
+/* Diamant för platser */
+.swatch-point {
+    width: 12px;
+    height: 12px;
+    background: white;
+    border: 2px solid black;
+    transform: rotate(45deg);
+    box-sizing: border-box;
+    margin: 3px;
+    flex-shrink: 0;
+}
+
+/* Svartvit streckad stig */
+.swatch-line {
+    width: 28px;
+    height: 7px;
+    box-sizing: border-box;
+    background: white;
+    border-top: 2px solid black;
+    border-bottom: 2px solid black;
+    position: relative;
+    flex-shrink: 0;
+}
+
+.swatch-line::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 1px;
+    border-top: 2px dashed black;
+}
 .swatch-poly{width:14px;height:12px;border:2px solid currentColor;background:rgba(0,0,0,.08)}
 .label{background:rgba(255,255,255,.92);border:1px solid rgba(0,0,0,.3);border-radius:3px;padding:1px 4px;white-space:nowrap;font-size:12px}
 .label-num{background:rgba(255,255,255,.96);border:1px solid rgba(0,0,0,.45);border-radius:10px;padding:0 6px;line-height:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;font-weight:600;font-size:12px}
-</style></head><body>
+/* Diamantformade kartpunkter */
+.diamond-marker {
+    width: 14px;
+    height: 14px;
+    background: #ffffff;
+    border: 2px solid #000000;
+    box-sizing: border-box;
+    transform: rotate(45deg);
+}
+.custom-layers {
+    background: white;
+    padding: 12px 14px;
+    border-radius: 6px;
+    font: 13px Arial, sans-serif;
+    min-width: 185px;
+    box-shadow: 0 1px 6px rgba(0,0,0,.25);
+}
+
+.custom-layers label {
+    display: block;
+    margin: 7px 0;
+    cursor: pointer;
+}
+
+.custom-layers input {
+    margin-right: 6px;
+    accent-color: #1769aa;
+}
+
+.custom-layers .layer-title {
+    font-weight: bold;
+    margin-bottom: 8px;
+}
+
+.layer-sub {
+    padding-left: 18px;
+    border-left: 2px solid #ddd;
+    margin-left: 7px;
+}
+
+.custom-layers hr {
+    border: 0;
+    border-top: 1px solid #ddd;
+    margin: 10px 0;
+}
+/* Hopfällbar lagerväljare */
+.custom-layers {
+    padding: 0;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.layer-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: none;
+    background: white;
+    cursor: pointer;
+    font-size: 23px;
+    color: #333;
+}
+
+.layer-toggle:hover {
+    background: #f0f0f0;
+}
+
+.layer-content {
+    display: none;
+    padding: 12px 14px;
+    min-width: 185px;
+    max-height: 65vh;
+    overflow-y: auto;
+}
+
+.custom-layers.expanded .layer-content {
+    display: block;
+}
+
+.custom-layers.expanded .layer-toggle {
+    width: 100%;
+    justify-content: flex-end;
+    padding-right: 12px;
+    box-sizing: border-box;
+    border-bottom: 1px solid #ddd;
+}
+
+.leaflet-control-attribution {
+    background: rgba(255,255,255,0.85) !important;
+    padding: 4px 7px !important;
+    font-size: 12px !important;
+    line-height: 1.4;
+    color: #323232;
+    max-width: 90vw;
+}
+</style>
+
+</head><body>
 <div id="map"></div>
 <div id="footer" style="display:block">
 <h1>Svänan</h1>
@@ -30,12 +162,20 @@ html,body{height:100%;margin:0}
 (function(){function T(){this.items=[]}T.prototype.insert=function(x){this.items.push(x)};T.prototype.search=function(b){return this.items.filter(function(i){return !(i.maxX<b.minX||i.minX>b.maxX||i.maxY<b.minY||i.minY>b.maxY)})};T.prototype.remove=function(v,fn){for(var i=0;i<this.items.length;i++){if(fn?fn(v,this.items[i]):this.items[i]===v){this.items.splice(i,1);return}}};self.RBush=T})();
 (function(){function E(){this.tree=new RBush();this.labels={}}E.prototype.addLabel=function(el,box,id){this.labels[id]={el:el,box:{minX:box.minX,minY:box.minY,maxX:box.maxX,maxY:box.maxY,id:id}};this.tree.insert(this.labels[id].box)};E.prototype._hide=function(id){var x=this.labels[id];if(x)x.el.style.display='none'};E.prototype._show=function(id){var x=this.labels[id];if(x)x.el.style.display=''};E.prototype.reset=function(){for(var k in this.labels)this._show(k)};E.prototype.render=function(ids){this.reset();for(var i=0;i<ids.length;i++){var id=ids[i],o=this.labels[id];if(!o)continue;this.tree.remove(o.box,function(a,b){return a.id===b.id});var hit=this.tree.search(o.box).some(function(h){return h.id!==id});this.tree.insert(o.box);if(hit)this._hide(id);else this._show(id)}};self.Labelgun=E})();
 const LAYERS = [{"name": "Svänan platser", "id": "svanan_p_ccde1db6_ab1e_4b72_b6d9_51002309e216", "type": "vector", "style": {"type": "point", "color": "#ffffff", "radius": 7, "opacity": 1.0, "fillColor": "#ffffff", "fillOpacity": 0.8}, "labels": true, "popup": true, "popup_fields": ["Typ", "Namn", "Not", "Årtal"], "field_aliases": {}, "field_order": ["id", "Typ", "Namn", "Not", "Årtal"], "geojson": {"type": "FeatureCollection", "features": [{"geometry": {"coordinates": [14.572018044818474, 57.087465494296545], "type": "Point"}, "id": 1, "properties": {"Namn": "Svänamassens håla", "Not": null, "Typ": "Kultur", "id": 1, "Årtal": null, "_label": "Svänamassens håla", "_labelPoint": [14.572018044818474, 57.087465494296545]}, "type": "Feature"}, {"geometry": {"coordinates": [14.5782828292367, 57.08513136174319], "type": "Point"}, "id": 2, "properties": {"Namn": "Sjöbol", "Not": null, "Typ": "Torp", "id": 2, "Årtal": null, "_label": "Sjöbol", "_labelPoint": [14.5782828292367, 57.08513136174319]}, "type": "Feature"}, {"geometry": {"coordinates": [14.569614211570084, 57.0847372496422], "type": "Point"}, "id": 3, "properties": {"Namn": "Kule-Mians", "Not": null, "Typ": "Torp", "id": 3, "Årtal": null, "_label": "Kule-Mians", "_labelPoint": [14.569614211570084, 57.0847372496422]}, "type": "Feature"}, {"geometry": {"coordinates": [14.573335430713898, 57.08330016640522], "type": "Point"}, "id": 5, "properties": {"Namn": "Fridhemmet", "Not": null, "Typ": "Torp", "id": 5, "Årtal": null, "_label": "Fridhemmet", "_labelPoint": [14.573335430713898, 57.08330016640522]}, "type": "Feature"}, {"geometry": {"coordinates": [14.574995333956052, 57.081934106259695], "type": "Point"}, "id": 6, "properties": {"Namn": "Dalen (Fältas)", "Not": null, "Typ": "Torp", "id": 6, "Årtal": null, "_label": "Dalen (Fältas)", "_labelPoint": [14.57499533395605, 57.081934106259695]}, "type": "Feature"}, {"geometry": {"coordinates": [14.579227251750039, 57.08318760003066], "type": "Point"}, "id": 7, "properties": {"Namn": "Norra Svänan", "Not": null, "Typ": "Torp", "id": 7, "Årtal": null, "_label": "Norra Svänan", "_labelPoint": [14.579227251750037, 57.08318760003066]}, "type": "Feature"}, {"geometry": {"coordinates": [14.576694978793645, 57.08100290646451], "type": "Point"}, "id": 8, "properties": {"Namn": "Södra Svänan", "Not": null, "Typ": "Torp", "id": 8, "Årtal": null, "_label": "Södra Svänan", "_labelPoint": [14.576694978793645, 57.08100290646451]}, "type": "Feature"}, {"geometry": {"coordinates": [14.571505572492077, 57.090353577042414], "type": "Point"}, "id": 9, "properties": {"Namn": "Fjärrhanaberget", "Not": null, "Typ": "Kultur", "id": 9, "Årtal": null, "_label": "Fjärrhanaberget", "_labelPoint": [14.571505572492075, 57.090353577042414]}, "type": "Feature"}, {"geometry": {"coordinates": [14.572117688825696, 57.09031035781069], "type": "Point"}, "id": 10, "properties": {"Namn": "Källan", "Not": null, "Typ": "Natur", "id": 10, "Årtal": null, "_label": "Källan", "_labelPoint": [14.572117688825697, 57.09031035781069]}, "type": "Feature"}, {"geometry": {"coordinates": [14.578767458823814, 57.090313489901504], "type": "Point"}, "id": 11, "properties": {"Namn": "Smörstenen", "Not": null, "Typ": "Kultur", "id": 11, "Årtal": null, "_label": "Smörstenen", "_labelPoint": [14.578767458823814, 57.090313489901504]}, "type": "Feature"}, {"geometry": {"coordinates": [14.57854748251993, 57.09163949282828], "type": "Point"}, "id": 12, "properties": {"Namn": "Högadal", "Not": null, "Typ": "Torp", "id": 12, "Årtal": null, "_label": "Högadal", "_labelPoint": [14.57854748251993, 57.09163949282828]}, "type": "Feature"}, {"geometry": {"coordinates": [14.58460076159327, 57.087553819675875], "type": "Point"}, "id": 13, "properties": {"Namn": "Krusakullen", "Not": null, "Typ": "Torp", "id": 13, "Årtal": null, "_label": "Krusakullen", "_labelPoint": [14.58460076159327, 57.087553819675875]}, "type": "Feature"}, {"geometry": {"coordinates": [14.590905933660666, 57.0908554799555], "type": "Point"}, "id": 14, "properties": {"Namn": "Kålstener", "Not": null, "Typ": "Kultur", "id": 14, "Årtal": null, "_label": "Kålstener", "_labelPoint": [14.590905933660665, 57.0908554799555]}, "type": "Feature"}, {"geometry": {"coordinates": [14.586675079144621, 57.090795295690675], "type": "Point"}, "id": 15, "properties": {"Namn": "Östratorp", "Not": null, "Typ": "Torp", "id": 15, "Årtal": null, "_label": "Östratorp", "_labelPoint": [14.586675079144621, 57.090795295690675]}, "type": "Feature"}, {"geometry": {"coordinates": [14.584602960823801, 57.08983522051898], "type": "Point"}, "id": 16, "properties": {"Namn": "Svenstorp", "Not": null, "Typ": "Torp", "id": 16, "Årtal": null, "_label": "Svenstorp", "_labelPoint": [14.584602960823801, 57.08983522051898]}, "type": "Feature"}, {"geometry": {"coordinates": [14.584539431627642, 57.09254492885675], "type": "Point"}, "id": 17, "properties": {"Namn": "Djupadal", "Not": null, "Typ": "Torp", "id": 17, "Årtal": null, "_label": "Djupadal", "_labelPoint": [14.584539431627642, 57.09254492885675]}, "type": "Feature"}, {"geometry": {"coordinates": [14.586054047662794, 57.092408890256884], "type": "Point"}, "id": 18, "properties": {"Namn": "Linbastan", "Not": null, "Typ": "Byggn", "id": 18, "Årtal": null, "_label": "Linbastan", "_labelPoint": [14.586054047662794, 57.092408890256884]}, "type": "Feature"}, {"geometry": {"coordinates": [14.590142113800189, 57.092390659746044], "type": "Point"}, "id": 19, "properties": {"Namn": "Gröndal", "Not": null, "Typ": "Torp", "id": 19, "Årtal": null, "_label": "Gröndal", "_labelPoint": [14.590142113800187, 57.092390659746044]}, "type": "Feature"}, {"geometry": {"coordinates": [14.590459149380093, 57.09296324113881], "type": "Point"}, "id": 20, "properties": {"Namn": "Britteplan", "Not": null, "Typ": "Torp", "id": 20, "Årtal": null, "_label": "Britteplan", "_labelPoint": [14.590459149380091, 57.09296324113881]}, "type": "Feature"}, {"geometry": {"coordinates": [14.576106053816519, 57.092958544565874], "type": "Point"}, "id": 21, "properties": {"Namn": "Anders Johans", "Not": null, "Typ": "Torp", "id": 21, "Årtal": null, "_label": "Anders Johans", "_labelPoint": [14.576106053816519, 57.092958544565874]}, "type": "Feature"}, {"geometry": {"coordinates": [14.574625258299383, 57.09411215634963], "type": "Point"}, "id": 22, "properties": {"Namn": "Norratorp", "Not": null, "Typ": "Torp", "id": 22, "Årtal": null, "_label": "Norratorp", "_labelPoint": [14.574625258299381, 57.09411215634963]}, "type": "Feature"}, {"geometry": {"coordinates": [14.57539017389541, 57.09534485129886], "type": "Point"}, "id": 23, "properties": {"Namn": "Stora Södratorp", "Not": null, "Typ": "Torp", "id": 23, "Årtal": null, "_label": "Stora Södratorp", "_labelPoint": [14.57539017389541, 57.09534485129886]}, "type": "Feature"}, {"geometry": {"coordinates": [14.57642326260994, 57.09851733624023], "type": "Point"}, "id": 24, "properties": {"Namn": "Lilla Södratorp", "Not": null, "Typ": "Torp", "id": 24, "Årtal": null, "_label": "Lilla Södratorp", "_labelPoint": [14.57642326260994, 57.09851733624023]}, "type": "Feature"}, {"geometry": {"coordinates": [14.582256523420863, 57.085726622410576], "type": "Point"}, "id": 25, "properties": {"Namn": "Dirrakullen", "Not": null, "Typ": "Torp", "id": 25, "Årtal": null, "_label": "Dirrakullen", "_labelPoint": [14.582256523420863, 57.085726622410576]}, "type": "Feature"}]}}, {"name": "Svänan stigar", "id": "svanan_l_6c040405_b3ba_4e06_a81e_62fe6828d22c", "type": "vector", "style": {"type": "line", "color": "#ffffff", "weight": 3, "opacity": 1.0}, "labels": false, "popup": false, "popup_fields": [], "field_aliases": {}, "field_order": ["id", "Typ", "Namn", "Not", "Kategori", "Bredd"], "geojson": {"type": "FeatureCollection", "features": [{"bbox": [14.574895042346022, 57.09392326726542, 14.576452629236211, 57.0984667898326], "geometry": {"coordinates": [[[14.576452629236211, 57.09392326726542], [14.576288280612937, 57.09409636488313], [14.576205683866329, 57.09440140760722], [14.576109502221676, 57.0945866615806], [14.576071711510703, 57.09470970144444], [14.576004669694868, 57.09483088396163], [14.575844768522499, 57.09504801907692], [14.575476964143341, 57.095239131163616], [14.575388412072911, 57.09534579050689], [14.575242334529479, 57.09557521983877], [14.57520926787056, 57.09573736745531], [14.575268770561165, 57.095864272803944], [14.575138956708729, 57.09606054061057], [14.575094395074231, 57.09623612118181], [14.574895042346022, 57.09648501687649], [14.574911613012409, 57.09672399730129], [14.575009054436288, 57.09689955805927], [14.575228884057, 57.09698329219581], [14.575117826684679, 57.09712365545294], [14.575344026993212, 57.09731844330866], [14.575356880921069, 57.09746377901729], [14.57554759820087, 57.0975800739444], [14.575967970261958, 57.09772300622067], [14.576056804094735, 57.097998263652876], [14.576048115099981, 57.09815528074322], [14.576168790863155, 57.09834064188709], [14.576334168152487, 57.0984667898326]]], "type": "MultiLineString"}, "id": 1, "properties": {"Bredd": null, "Kategori": "Vit", "Namn": null, "Not": null, "Typ": "Stig", "id": 1, "_label": null, "_labelPoint": [14.574996435305405, 57.09635842582711]}, "type": "Feature"}, {"bbox": [14.581867509705232, 57.09194487181838, 14.59050572394222, 57.0929324248067], "geometry": {"coordinates": [[[14.581867509705232, 57.09194487181838], [14.582146456327719, 57.09223384212187], [14.58317486614052, 57.09228331509732], [14.583845265781171, 57.092313812576485], [14.584503412995664, 57.092452778768006], [14.584961195114902, 57.09251371693719], [14.585579864097868, 57.09241954205989], [14.586294061357748, 57.09243779278826], [14.586764333218275, 57.09255411326077], [14.58699013837048, 57.092639261145756], [14.587069266798137, 57.09262538836992], [14.587551880658742, 57.09278881127728], [14.58794094060374, 57.092792024127846], [14.58819088024712, 57.09273670508674], [14.588396995057257, 57.09262187530552], [14.588928807502553, 57.0924950961791], [14.589149068908535, 57.09279567170907], [14.589233533258087, 57.092917065895314], [14.589496180811734, 57.0929324248067], [14.58990795435519, 57.09286286994612], [14.590329986301677, 57.09273262175398], [14.59050572394222, 57.09267894968743], [14.590449244363853, 57.092531943168616], [14.590321639749238, 57.09238999500062], [14.589983451362045, 57.092319929577236], [14.589631507203542, 57.092379190365854], [14.589358161687581, 57.09239429898793], [14.589141854791826, 57.09244427689371], [14.588962880768047, 57.09246500172895]]], "type": "MultiLineString"}, "id": 2, "properties": {"Bredd": null, "Kategori": "Vit", "Namn": null, "Not": null, "Typ": "Stig", "id": 2, "_label": null, "_labelPoint": [14.5871200953526, 57.09264259995629]}, "type": "Feature"}, {"bbox": [14.568331842585465, 57.088904609455, 14.577952616092732, 57.091470560747304], "geometry": {"coordinates": [[[14.568331842585465, 57.088904609455], [14.568794549415644, 57.08891640033079], [14.569076334227843, 57.088939021233514], [14.569380472698793, 57.08908060725367], [14.56950225420386, 57.08938884777195], [14.569596388326707, 57.089657064675144], [14.569732208390455, 57.08987473788721], [14.569850258568477, 57.09000609382149], [14.570284957355126, 57.09009565903109], [14.570801719686486, 57.09018615728199], [14.571062473359017, 57.09021570227622], [14.571331823366867, 57.09027055332593], [14.571440422552477, 57.09057251404344], [14.57156141712733, 57.09083292050043], [14.571741487526122, 57.09085744018898], [14.572012737180986, 57.090844883250384], [14.572182543423818, 57.09078383375797], [14.572146192960009, 57.09060479060061], [14.572106056205891, 57.09042125773389], [14.572435882427692, 57.09053150444139], [14.57284170076479, 57.09062053480073], [14.57342065397395, 57.09065379340871], [14.573922664579667, 57.0907914528595], [14.574244222702333, 57.09098156898709], [14.574545571364284, 57.091127971439995], [14.575017095766368, 57.09111617797546], [14.575783034383015, 57.09114495289386], [14.576079740102115, 57.09108908021621], [14.576413141932113, 57.091163806459456], [14.576877755121037, 57.09120712903207], [14.57711001792443, 57.09111012609189], [14.57736166585338, 57.09115278393007], [14.577694407211442, 57.091314203898264], [14.577952616092732, 57.091470560747304]]], "type": "MultiLineString"}, "id": 3, "properties": {"Bredd": null, "Kategori": "Vit", "Namn": null, "Not": null, "Typ": "Stig", "id": 3, "_label": null, "_labelPoint": [14.572511961007905, 57.090548194922604]}, "type": "Feature"}, {"bbox": [14.577480554231956, 57.08260338170007, 14.58296958933951, 57.09279915132361], "geometry": {"coordinates": [[[14.577480554231956, 57.09279915132361], [14.577654864558175, 57.0926084374384], [14.577629733323198, 57.09231338135217], [14.577576172224788, 57.09205360319171], [14.577506179341897, 57.09174667948791], [14.577641177704967, 57.091555942940445], [14.577980150503809, 57.091444071091246], [14.57821782047591, 57.09135770475944], [14.578166932480105, 57.0911425230894], [14.578257892396973, 57.09099528610236], [14.578414362619913, 57.090879417197094], [14.578496744778448, 57.09067652565024], [14.578379117610934, 57.09057312475111], [14.578381155584209, 57.090393539722534], [14.578479257590477, 57.09029879156604], [14.57863521338121, 57.090235930490365], [14.57892999358946, 57.08990942986846], [14.5791952959021, 57.08980619900241], [14.579404143019412, 57.08975337806218], [14.579512698144441, 57.08953370947343], [14.579873288034642, 57.089291486189055], [14.580271928380474, 57.08915713717729], [14.580465210139428, 57.0889748854264], [14.580709505496658, 57.088700508044376], [14.581196044537169, 57.08852494706974], [14.58160790217558, 57.08843228879646], [14.58234476757818, 57.088230576572016], [14.582734973924206, 57.088041719883606], [14.582795319330035, 57.087851764591456], [14.582866321904326, 57.08746856927025], [14.582682031609949, 57.08731726770292], [14.582706281004679, 57.08714102368921], [14.582776098090273, 57.086925320852714], [14.582789349058487, 57.08665534551367], [14.58296958933951, 57.08641600666726], [14.582932802061087, 57.08622609873411], [14.58276126725301, 57.08611450025405], [14.582620992605996, 57.08597182133356], [14.58218579618114, 57.085781945230366], [14.582453394904624, 57.08547103275792], [14.582607962724099, 57.08530141423406], [14.582588840153859, 57.08513592481988], [14.582219993865353, 57.084752421375214], [14.581794459215862, 57.084511633822], [14.581518821570022, 57.08430097600792], [14.581182385620247, 57.08402933904796], [14.581034331884894, 57.083819614703934], [14.580763245869175, 57.083687292808094], [14.580516827096362, 57.0835488941722], [14.580132392676745, 57.08339843278964], [14.579707195955047, 57.08325969595194], [14.579378557277987, 57.083186931364644], [14.57912387136151, 57.08307238000475], [14.579080890222025, 57.08285231031649], [14.578824031085869, 57.082715666062576], [14.578531063796701, 57.08260338170007]]], "type": "MultiLineString"}, "id": 4, "properties": {"Bredd": null, "Kategori": "Vit", "Namn": null, "Not": null, "Typ": "Stig", "id": 4, "_label": null, "_labelPoint": [14.582794143376931, 57.087855466257096]}, "type": "Feature"}, {"bbox": [14.578227424520886, 57.08513203452538, 14.582127219047818, 57.08579013310209], "geometry": {"coordinates": [[[14.578227424520886, 57.08513203452538], [14.578913054210878, 57.085135238826595], [14.57917541146241, 57.08540175623522], [14.579346416430017, 57.08566171900169], [14.579940740643847, 57.08571579941962], [14.580337790224052, 57.08562976358197], [14.580561431547498, 57.08553583507654], [14.581022722578172, 57.08564109812275], [14.581519076255914, 57.08573476654254], [14.581904725860234, 57.08579013310209], [14.582127219047818, 57.08578210357465]]], "type": "MultiLineString"}, "id": 5, "properties": {"Bredd": null, "Kategori": "Vit", "Namn": null, "Not": null, "Typ": "Stig", "id": 5, "_label": null, "_labelPoint": [14.580073544064673, 57.08568702252594]}, "type": "Feature"}, {"bbox": [14.577562763444272, 57.091798850218055, 14.57986500954255, 57.092073195675034], "geometry": {"coordinates": [[[14.577562763444272, 57.092073195675034], [14.57800919414729, 57.09193036240438], [14.578731642124247, 57.091798850218055], [14.579516116589964, 57.09190060251715], [14.57986500954255, 57.09194405240004]]], "type": "MultiLineString"}, "id": 6, "properties": {"Bredd": null, "Kategori": "Vit", "Namn": null, "Not": null, "Typ": "Stig", "id": 6, "_label": null, "_labelPoint": [14.578701925527414, 57.09180425973506]}, "type": "Feature"}, {"bbox": [14.573202825882966, 57.082400546244784, 14.573657874240922, 57.083382491741325], "geometry": {"coordinates": [[[14.573657874240922, 57.082400546244784], [14.573630427005604, 57.08268363230093], [14.573577026420695, 57.08293185319111], [14.57349735663617, 57.08307713118832], [14.57330152893536, 57.08323492837067], [14.573202825882966, 57.083382491741325]]], "type": "MultiLineString"}, "id": 0, "properties": {"Bredd": null, "Kategori": "Vit", "Namn": null, "Not": null, "Typ": "Stig", "id": 0, "_label": null, "_labelPoint": [14.573563466982822, 57.08295657885078]}, "type": "Feature"}, {"bbox": [14.56959810567768, 57.08301973376243, 14.571903854212541, 57.08555519523492], "geometry": {"coordinates": [[[14.569877855552157, 57.08301973376243], [14.569736536470332, 57.08333747428442], [14.569904170061628, 57.083526150812666], [14.570154134836743, 57.08372775214346], [14.570133006195565, 57.08395404768198], [14.569979104584595, 57.08425141346407], [14.569774024828915, 57.084517628044125], [14.56959810567768, 57.0847118251724], [14.569692900541725, 57.08482377553121], [14.570204643570605, 57.084896715208686], [14.570781213702567, 57.08506204776371], [14.570969081027469, 57.08526596132568], [14.571231540516585, 57.08537543976398], [14.571590151984418, 57.085503891777286], [14.571903854212541, 57.08555519523492]]], "type": "MultiLineString"}, "id": 7, "properties": {"Bredd": null, "Kategori": "Vit", "Namn": null, "Not": null, "Typ": "Stig", "id": 0, "_label": null, "_labelPoint": [14.569766656059176, 57.08483428804111]}, "type": "Feature"}, {"bbox": [14.58040232928674, 57.0857199279972, 14.580957481615373, 57.0873596798636], "geometry": {"coordinates": [[[14.580957481615373, 57.0873596798636], [14.580863445177668, 57.08709525966731], [14.580691202784417, 57.086883398979566], [14.580713824042103, 57.08659824034282], [14.580644211151888, 57.08630428051303], [14.580552887868492, 57.0859646841986], [14.58040232928674, 57.0857199279972]]], "type": "MultiLineString"}, "id": 8, "properties": {"Bredd": null, "Kategori": null, "Namn": null, "Not": null, "Typ": "Väg", "id": 0, "_label": null, "_labelPoint": [14.58070214475663, 57.086548921304946]}, "type": "Feature"}, {"bbox": [14.572058290184934, 57.087411763569605, 14.573273968275876, 57.087716296388], "geometry": {"coordinates": [[[14.572150920841766, 57.087554185621244], [14.572058290184934, 57.08763790640024], [14.572293021495737, 57.08763764856492], [14.572401334296279, 57.08768005409513], [14.572566905985619, 57.087716296388], [14.572800075476595, 57.0876751968275], [14.573073259290684, 57.087515361092485], [14.573273968275876, 57.087411763569605]]], "type": "MultiLineString"}, "id": 9, "properties": {"Bredd": null, "Kategori": "Vit", "Namn": null, "Not": null, "Typ": "Stig", "id": 0, "_label": null, "_labelPoint": [14.572632760766256, 57.08770468851199]}, "type": "Feature"}, {"bbox": [14.576135110213023, 57.09297838231706, 14.577015438401146, 57.0935962447768], "geometry": {"coordinates": [[[14.577015438401146, 57.0935962447768], [14.576834411180041, 57.09343780464868], [14.576573571923651, 57.09323351456982], [14.576367755570903, 57.093091712940634], [14.576135110213023, 57.09297838231706]]], "type": "MultiLineString"}, "id": 10, "properties": {"Bredd": null, "Kategori": null, "Namn": null, "Not": null, "Typ": "Stig", "id": 0, "_label": null, "_labelPoint": [14.576598438498102, 57.09325299014464]}, "type": "Feature"}, {"bbox": [14.586872801343187, 57.09072092301721, 14.590109508391294, 57.09230021130114], "geometry": {"coordinates": [[[14.590109508391294, 57.09230021130114], [14.590097867081875, 57.09204896200369], [14.590063473395347, 57.09180252207371], [14.589785219210492, 57.09150785542007], [14.589409543849476, 57.091333554727555], [14.589048173172202, 57.091267405680696], [14.588216121816895, 57.0912608327648], [14.588010651402, 57.09124439811015], [14.587862889757414, 57.09114735048912], [14.587438671264211, 57.091000410516585], [14.587211787409409, 57.090917235145746], [14.587037208467661, 57.09084866028364], [14.586872801343187, 57.09072092301721]]], "type": "MultiLineString"}, "id": 11, "properties": {"Bredd": null, "Kategori": null, "Namn": null, "Not": null, "Typ": "Stig", "id": 0, "_label": null, "_labelPoint": [14.588741083792637, 57.09126497978156]}, "type": "Feature"}]}},  {"name": "Esri Satellite", "id": "_3ad76298_adc1_44f0_b71f_258749efb8d7", "type": "tile", "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", "minZoom": 0, "maxZoom": 22}, {"name": "Esri Transportation", "id": "_36c73518_5e80_47ab_86c0_accfd8b12fb3", "type": "tile", "url": "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}", "minZoom": 0, "maxZoom": 22}, {"name": "OpenTopoMap (OpenTopoMap)", "id": "OpenTopoMap__OpenTopoMap__473f85e5_a7a9_46e3_8aef_7253ff6133a6", "type": "tile", "url": "https://tile.opentopomap.org/{z}/{x}/{y}.png", "minZoom": 0, "maxZoom": 17}];
-const LEGEND = [{"name": "Svänan platser", "type": "point", "color": "#ffffff"}, {"name": "Svänan stigar", "type": "line", "color": "#ffffff"}, {"name": "Esri Transportation", "type": "tile", "color": "#666666"}, {"name": "Esri Satellite", "type": "tile", "color": "#666666"}, {"name": "OpenTopoMap (OpenTopoMap)", "type": "tile", "color": "#666666"}];
+const LEGEND = [ {"name":"Svänan platser","type":"point","color":"#000000"}, {"name":"Svänan stigar","type":"line","color":"#000000"}, {"name": "Esri Transportation", "type": "tile", "color": "#666666"}, {"name": "Esri Satellite", "type": "tile", "color": "#666666"}, {"name": "OpenTopoMap (OpenTopoMap)", "type": "tile", "color": "#666666"}];
 const FIT_BOUNDS = null;
 const LABELS_SUFFIX = " (etiketter)";
 const map = L.map('map', {zoomControl:true, attributionControl:true});
-if (map.attributionControl) { try { map.attributionControl.remove(); } catch(e) {} }
-const layerControl = L.control.layers({}, null, {collapsed:true}).addTo(map);
+
+// Bestämd ritordning för bakgrundskartorna
+map.createPane('imageryPane');
+map.getPane('imageryPane').style.zIndex = 200;
+
+map.createPane('transportPane');
+map.getPane('transportPane').style.zIndex = 250;
+map.getPane('transportPane').style.pointerEvents = 'none';
+
+// Egen lagerväljare skapas längre ner  const layerControl = L.control.layers({}, null, {collapsed:true}).addTo(map);
 
 (function(){
   const el=document.getElementById('legend');
@@ -56,8 +196,17 @@ function styleFrom(st){
   if(st.type==='polygon') return {color:st.color,weight:st.weight||2,opacity:(st.opacity ?? 0.9),fillColor:st.fillColor||st.color,fillOpacity:(st.fillOpacity ?? 0.25)};
   return null;
 }
-function pointToLayerFrom(st, feature, latlng){
-  return L.circleMarker(latlng,{radius:st.radius||7,color:st.color||'#cc3333',weight:2,opacity:(st.opacity ?? 1),fillColor:st.fillColor||st.color||'#cc3333',fillOpacity:(st.fillOpacity ?? 0.8)});
+function pointToLayerFrom(st, feature, latlng) {
+    const diamondIcon = L.divIcon({
+        className: '',
+        html: '<div class="diamond-marker"></div>',
+        iconSize: [20, 20],
+        iconAnchor: [10, 10]
+    });
+
+    return L.marker(latlng, {
+        icon: diamondIcon
+    });
 }
 function mercatorToWgs84(x,y){
   const lon = (x / 20037508.34) * 180.0;
@@ -200,11 +349,37 @@ const _entries = [];
 LAYERS.forEach(function(layerDef){
   let mainLayer = null, labelsLayer = null, vBounds = null;
 
-  if(layerDef.type === 'tile'){
-    try{
-      mainLayer = L.tileLayer(layerDef.url, {minZoom: layerDef.minZoom||0, maxZoom: layerDef.maxZoom||22});
-    }catch(e){}
-  } else if(layerDef.type === 'raster'){
+if (layerDef.type === 'tile') {
+    try {
+        if (layerDef.name === 'Esri Satellite' ||
+            layerDef.name === 'Esri Transportation') {
+
+            // Använd Esri Leaflet för Esris karttjänster
+            const serviceUrl = layerDef.url.split('/tile/')[0];
+
+            mainLayer = L.esri.tiledMapLayer({
+                url: serviceUrl,
+                maxZoom: layerDef.maxZoom || 22,
+                pane: layerDef.name === 'Esri Transportation'
+                    ? 'transportPane'
+                    : 'imageryPane'
+            });
+
+        } else {
+            // OpenTopoMap fortsätter som vanligt
+            mainLayer = L.tileLayer(layerDef.url, {
+                minZoom: layerDef.minZoom || 0,
+                maxZoom: layerDef.maxZoom || 22,
+                attribution:
+                    'Map data: &copy; OpenStreetMap contributors, SRTM ' +
+                    '| Map style: &copy; OpenTopoMap (CC-BY-SA)'
+            });
+        }
+    } catch (e) {
+        console.error('Fel vid skapande av kartlager:', e);
+    }
+} 
+else if(layerDef.type === 'raster'){
     if(layerDef.bounds && layerDef.image){
       mainLayer = L.imageOverlay('data:image/png;base64,'+layerDef.image, layerDef.bounds, {opacity:1});
       try{ vBounds = L.latLngBounds(layerDef.bounds); }catch(e){}
@@ -215,13 +390,52 @@ LAYERS.forEach(function(layerDef){
     const onEach = layerDef.popup
       ? function(feature, layer){ buildPopup(feature, layer, layerDef.popup_fields||[], layerDef.field_aliases||{}, layerDef.field_order||[]); }
       : null;
-    mainLayer = L.geoJSON(layerDef.geojson, {
-      style: function(){ return styleFrom(st); },
-      pointToLayer: function(feature, latlng){ return pointToLayerFrom(st, feature, latlng); },
-      onEachFeature: onEach
+    if (layerDef.name === 'Svänan stigar') {
+
+    // Vit heldragen linje underst
+    const whiteLine = L.geoJSON(layerDef.geojson, {
+        style: {
+            color: '#ffffff',
+            weight: 5,
+            opacity: 1,
+            lineCap: 'round',
+            interactive: false
+        }
     });
+
+    // Svart streckad linje ovanpå
+    const blackDashes = L.geoJSON(layerDef.geojson, {
+        style: {
+            color: '#000000',
+            weight: 3,
+            opacity: 1,
+            dashArray: '8, 7',
+            lineCap: 'butt',
+            interactive: false
+        }
+    });
+
+    mainLayer = L.layerGroup([
+        whiteLine,
+        blackDashes
+    ]);
+
+} else {
+
+    // Alla andra lager fungerar som tidigare
+    mainLayer = L.geoJSON(layerDef.geojson, {
+        style: function(){ return styleFrom(st); },
+        pointToLayer: function(feature, latlng){
+            return pointToLayerFrom(st, feature, latlng);
+        },
+        onEachFeature: onEach
+    });
+
+}
     try{
-      const gb = mainLayer.getBounds();
+      const gb = mainLayer.getBounds
+    ? mainLayer.getBounds()
+    : manualBoundsFromGeoJSON(layerDef.geojson);
       if(gb && gb.isValid && gb.isValid()) vBounds = gb;
       else{ const mb = manualBoundsFromGeoJSON(layerDef.geojson); if(mb) vBounds = mb; }
     }catch(e){
@@ -253,10 +467,197 @@ for(let i = _entries.length - 1; i >= 0; i--){
 }
 // Pass 3: add to the control in QGIS order (top layer first).
 // The labels group gets its own entry with a suffix so it can be toggled independently.
-_entries.forEach(function(e){
-  layerControl.addOverlay(e.layer, e.def.name);
-  if(e.labelsLayer) layerControl.addOverlay(e.labelsLayer, e.def.name + LABELS_SUFFIX);
+//_entries.forEach(function(e){  layerControl.addOverlay(e.layer, e.def.name);   if(e.labelsLayer) layerControl.addOverlay(e.labelsLayer, e.def.name + LABELS_SUFFIX);});
+// Hämta befintliga lager
+const getEntry = name =>
+    _entries.find(e => e.def.name === name);
+
+const places = getEntry('Svänan platser');
+const trails = getEntry('Svänan stigar');
+const satellite = getEntry('Esri Satellite');
+const transportation = getEntry('Esri Transportation');
+const topo = getEntry('OpenTopoMap (OpenTopoMap)');
+
+// Ta bort bakgrundslager som redan lagts till
+[satellite, transportation, topo].forEach(e => {
+    if (e) map.removeLayer(e.layer);
 });
+
+// Gruppera satellitbild och vägreferenser
+const esriGroup = L.layerGroup([
+    satellite.layer,
+    transportation.layer
+]);
+
+// OpenTopoMap som alternativ
+const topoGroup = topo.layer;
+
+// Starta med OpenTopoMap
+topoGroup.addTo(map);
+
+
+// Skapa egen kontroll
+const customControl = L.control({
+    position: 'topright'
+});
+
+customControl.onAdd = function() {
+    const div = L.DomUtil.create(
+        'div', 'leaflet-control-layers custom-layers'
+    );
+
+    div.innerHTML = `
+    <button type="button"
+            class="layer-toggle"
+            aria-label="Visa eller dölj kartlager"
+            aria-expanded="false"
+            title="Kartlager">
+        ☷
+    </button>
+
+    <div class="layer-content">
+
+        <div class="layer-title">Kartlager</div>
+
+        <label>
+            <input type="checkbox" id="groupPlaces" checked>
+            <b>Svänan platser</b>
+        </label>
+
+        <div class="layer-sub">
+            <label>
+                <input type="checkbox" id="showPlaces" checked>
+                Platser
+            </label>
+            <label>
+                <input type="checkbox" id="showLabels" checked>
+                Etiketter
+            </label>
+        </div>
+
+        <label>
+            <input type="checkbox" id="showTrails" checked>
+            Svänan stigar
+        </label>
+
+        <hr>
+
+        <div class="layer-title">Bakgrundskarta</div>
+
+        <label>
+            <input type="radio" name="baseMap" value="esri">
+            Esri satellit
+        </label>
+
+        <label>
+            <input type="radio" name="baseMap"
+                   value="topo" checked>
+            OpenTopoMap
+        </label>
+
+    </div>
+`;
+// Öppna och stäng lagerväljaren
+const toggleButton = div.querySelector('.layer-toggle');
+
+toggleButton.addEventListener('click', function() {
+    const expanded = div.classList.toggle('expanded');
+
+    toggleButton.textContent = expanded ? '✕' : '☷';
+    toggleButton.setAttribute('aria-expanded', String(expanded));
+    toggleButton.title = expanded
+        ? 'Stäng kartlager'
+        : 'Visa kartlager';
+});
+
+    L.DomEvent.disableClickPropagation(div);
+    L.DomEvent.disableScrollPropagation(div);
+
+    // Gruppens kryssruta
+    const groupBox = div.querySelector('#groupPlaces');
+    const placesBox = div.querySelector('#showPlaces');
+    const labelsBox = div.querySelector('#showLabels');
+
+    function setLayer(layer, visible) {
+        if (!layer) return;
+        if (visible) {
+            if (!map.hasLayer(layer)) map.addLayer(layer);
+        } else {
+            if (map.hasLayer(layer)) map.removeLayer(layer);
+        }
+    }
+
+    function syncGroup() {
+        groupBox.checked =
+            placesBox.checked && labelsBox.checked;
+
+        groupBox.indeterminate =
+            placesBox.checked !== labelsBox.checked;
+    }
+
+    groupBox.addEventListener('change', function() {
+        placesBox.checked = groupBox.checked;
+        labelsBox.checked = groupBox.checked;
+
+        setLayer(places.layer, groupBox.checked);
+        setLayer(places.labelsLayer, groupBox.checked);
+    });
+
+    placesBox.addEventListener('change', function() {
+        setLayer(places.layer, placesBox.checked);
+        syncGroup();
+    });
+
+    labelsBox.addEventListener('change', function() {
+        setLayer(places.labelsLayer, labelsBox.checked);
+        syncGroup();
+    });
+
+    div.querySelector('#showTrails')
+        .addEventListener('change', function(e) {
+            setLayer(trails.layer, e.target.checked);
+        });
+
+    // Radioknappar för bakgrundskartorna
+    div.querySelectorAll('input[name="baseMap"]')
+        .forEach(radio => {
+            radio.addEventListener('change', function() {
+                if (this.value === 'esri') {
+                    setLayer(topoGroup, false);
+                    setLayer(esriGroup, true);
+                } else {
+                    setLayer(esriGroup, false);
+                    setLayer(topoGroup, true);
+                }
+            });
+        });
+
+    return div;
+};
+
+customControl.addTo(map);
+// Visa Esri-kreditering endast när Esri-bakgrunden används
+const esriCredit =
+    'Powered by <a href="https://www.esri.com" target="_blank">Esri</a>';
+
+function updateEsriCredit() {
+    const esriVisible = map.hasLayer(esriGroup);
+
+    map.attributionControl.removeAttribution(esriCredit);
+
+    if (esriVisible) {
+        map.attributionControl.addAttribution(esriCredit);
+    }
+}
+
+map.on('layeradd layerremove', function(e) {
+    if (e.layer === esriGroup || e.layer === topoGroup) {
+        updateEsriCredit();
+    }
+});
+
+updateEsriCredit();
+``
 
 if(allBounds) map.fitBounds(allBounds, {padding:[20,20]});
 else if(FIT_BOUNDS) map.fitBounds(FIT_BOUNDS, {padding:[20,20]});
