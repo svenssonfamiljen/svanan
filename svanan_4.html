@@ -150,6 +150,149 @@ html,body{height:100%;margin:0}
 .leaflet-control-scale {
     transition: margin-bottom 0.2s ease;
 }
+
+/* Gemensamt utseende för kartverktygen GPS och mätverktyget*/
+.map-tool-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    background: white;
+    color: #222;
+    border: 2px solid #aaa;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+.map-tool-button svg {
+    width: 23px;
+    height: 23px;
+}
+
+.map-tool-button.active {
+    background: #cce5ff;
+    border-color: #1769aa;
+}
+
+.map-tool-button.following {
+    background: #1769aa;
+    border-color: #1769aa;
+    color: white;
+}
+
+.measure-info {
+    background: white;
+    padding: 8px 10px;
+    border-radius: 5px;
+    box-shadow: 0 1px 6px rgba(0,0,0,.25);
+    font: 13px Arial, sans-serif;
+    max-width: 220px;
+}
+
+.measure-info button {
+    margin-top: 6px;
+    margin-right: 5px;
+    padding: 5px 8px;
+    cursor: pointer;
+}
+
+#map.measuring {
+    cursor: crosshair;
+}
+
+/* Sökfunktion för Svänan */
+.svanan-search {
+    background: white;
+    border-radius: 5px;
+    box-shadow: 0 1px 6px rgba(0,0,0,.25);
+    font: 14px Arial, sans-serif;
+}
+
+.svanan-search-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border: 2px solid #aaa;
+    border-radius: 5px;
+    background: white;
+    color: #222;
+    cursor: pointer;
+}
+
+.svanan-search-toggle svg {
+    width: 22px;
+    height: 22px;
+}
+
+.svanan-search-panel {
+    display: none;
+    width: min(280px, 70vw);
+    padding: 10px;
+}
+
+.svanan-search.open .svanan-search-panel {
+    display: block;
+}
+
+.svanan-search.open .svanan-search-toggle {
+    display: none;
+}
+
+.svanan-search-header {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+
+.svanan-search-input {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 8px;
+    border: 1px solid #aaa;
+    border-radius: 4px;
+    font-size: 16px;
+}
+
+.svanan-search-close {
+    border: 0;
+    background: transparent;
+    font-size: 22px;
+    cursor: pointer;
+}
+
+.svanan-search-results {
+    max-height: 220px;
+    overflow-y: auto;
+    margin-top: 7px;
+}
+
+.svanan-search-result {
+    display: block;
+    width: 100%;
+    padding: 9px 7px;
+    border: 0;
+    border-bottom: 1px solid #eee;
+    background: white;
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+}
+
+.svanan-search-result:hover,
+.svanan-search-result:focus {
+    background: #e8f2ff;
+}
+
+.svanan-search-empty {
+    padding: 9px 4px;
+    color: #666;
+}
+
 </style>
 
 </head><body>
@@ -177,7 +320,7 @@ html,body{height:100%;margin:0}
 <div class="col" style="flex:1"><div><b>Fotnoter/grupperingar:</b></div><div id="footnotes" style="margin-top:4px"></div></div>
 <div class="col">
     <div>
-       <b>Skapad av</b> Jonas Svensson med <a href="https://qgis.org/" target="_blank">QGIS</a>, <a href="https://plugins.qgis.org/plugins/HtmlMapExporter/" target="_blank"> HTML Web Map Exporter</a> och hjälp av CoPilot
+       <b>Skapad av</b> Jonas Svensson med <a href="https://qgis.org/" target="_blank">QGIS</a>, <a href="https://plugins.qgis.org/plugins/HtmlMapExporter/" target="_blank"> HTML Web Map Exporter</a> och hjälp av <br>Microsoft Copilot med stöd för programmering och utformning.
     </div>
 </div>
 </div></div>
@@ -496,6 +639,205 @@ const getEntry = name =>
     _entries.find(e => e.def.name === name);
 
 const places = getEntry('Svänan platser');
+// ============================================
+// SÖKFUNKTION FÖR SVÄNAN
+// ============================================
+
+const searchControl = L.control({
+    position: 'topleft'
+});
+
+searchControl.onAdd = function () {
+    const container = L.DomUtil.create(
+        'div',
+        'leaflet-control svanan-search'
+    );
+
+    container.innerHTML = `
+        <button type="button"
+                class="svanan-search-toggle"
+                title="Sök torp eller plats"
+                aria-label="Sök torp eller plats">
+            <svg viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="2"
+                 stroke-linecap="round">
+                <circle cx="10.5" cy="10.5" r="6.5"></circle>
+                <path d="M16 16l5 5"></path>
+            </svg>
+        </button>
+
+        <div class="svanan-search-panel">
+            <div class="svanan-search-header">
+                <input type="search"
+                       class="svanan-search-input"
+                       placeholder="Sök torp eller plats..."
+                       aria-label="Sök torp eller plats"
+                       autocomplete="off">
+                <button type="button"
+                        class="svanan-search-close"
+                        aria-label="Stäng sökning">×</button>
+            </div>
+
+            <div class="svanan-search-results"
+                 aria-live="polite"></div>
+        </div>
+    `;
+
+    L.DomEvent.disableClickPropagation(container);
+    L.DomEvent.disableScrollPropagation(container);
+
+    const toggle = container.querySelector(
+        '.svanan-search-toggle'
+    );
+    const panel = container.querySelector(
+        '.svanan-search-panel'
+    );
+    const input = container.querySelector(
+        '.svanan-search-input'
+    );
+    const close = container.querySelector(
+        '.svanan-search-close'
+    );
+    const results = container.querySelector(
+        '.svanan-search-results'
+    );
+
+    // Läs platser från befintligt GeoJSON
+    const features = places.def.geojson.features.filter(
+        feature =>
+            feature.geometry &&
+            feature.geometry.type === 'Point' &&
+            feature.properties &&
+            feature.properties.Namn
+    );
+
+    function openSearch() {
+        container.classList.add('open');
+        input.focus();
+        renderResults();
+    }
+
+    function closeSearch() {
+        container.classList.remove('open');
+        input.value = '';
+        results.innerHTML = '';
+    }
+
+    function selectFeature(feature) {
+        const coords = feature.geometry.coordinates;
+        const latlng = L.latLng(coords[1], coords[0]);
+
+        // Se till att platslagret är synligt
+        if (!map.hasLayer(places.layer)) {
+            map.addLayer(places.layer);
+        }
+
+        // Synkronisera kryssrutorna i lagerväljaren
+        const placesBox = document.querySelector('#showPlaces');
+        const labelsBox = document.querySelector('#showLabels');
+        const groupBox = document.querySelector('#groupPlaces');
+
+        if (placesBox) placesBox.checked = true;
+
+        if (groupBox && labelsBox) {
+            groupBox.checked =
+                placesBox.checked && labelsBox.checked;
+
+            groupBox.indeterminate =
+                placesBox.checked !== labelsBox.checked;
+        }
+
+        closeSearch();
+
+        // Zooma till platsen
+        map.setView(latlng, 17);
+
+        // Hitta motsvarande Leaflet-markör och öppna popup
+        places.layer.eachLayer(function(layer) {
+            if (
+                layer.feature &&
+                (
+                    layer.feature === feature ||
+                    (
+                        layer.feature.id === feature.id &&
+                        layer.feature.properties.Namn ===
+                            feature.properties.Namn
+                    )
+                )
+            ) {
+                layer.openPopup();
+            }
+        });
+    }
+
+    function renderResults() {
+        results.innerHTML = '';
+
+        const query = input.value.trim().toLocaleLowerCase('sv');
+
+        const matches = features
+            .filter(feature =>
+                !query ||
+                String(feature.properties.Namn)
+                    .toLocaleLowerCase('sv')
+                    .includes(query)
+            )
+            .sort((a, b) =>
+                String(a.properties.Namn).localeCompare(
+                    String(b.properties.Namn), 'sv'
+                )
+            );
+
+        if (!matches.length) {
+            const empty = document.createElement('div');
+            empty.className = 'svanan-search-empty';
+            empty.textContent = 'Ingen plats hittades.';
+            results.appendChild(empty);
+            return;
+        }
+
+        matches.forEach(function(feature) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'svanan-search-result';
+
+            const name = feature.properties.Namn;
+            const type = feature.properties.Typ || '';
+
+            btn.textContent = name + (type ? ' (' + type + ')' : '');
+
+            btn.addEventListener('click', function() {
+                selectFeature(feature);
+            });
+
+            results.appendChild(btn);
+        });
+    }
+
+    toggle.addEventListener('click', openSearch);
+    close.addEventListener('click', closeSearch);
+    input.addEventListener('input', renderResults);
+
+    input.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            closeSearch();
+        }
+
+        if (e.key === 'Enter') {
+            const first = results.querySelector(
+                '.svanan-search-result'
+            );
+            if (first) first.click();
+        }
+    });
+
+    return container;
+};
+
+searchControl.addTo(map);
+
 const trails = getEntry('Svänan stigar');
 const satellite = getEntry('Esri Satellite');
 const transportation = getEntry('Esri Transportation');
@@ -680,7 +1022,7 @@ map.on('layeradd layerremove', function(e) {
 });
 
 updateEsriCredit();
-``
+
 
 if(allBounds) map.fitBounds(allBounds, {padding:[20,20]});
 else if(FIT_BOUNDS) map.fitBounds(FIT_BOUNDS, {padding:[20,20]});
@@ -730,101 +1072,163 @@ map.whenReady(adjustScalePosition);
 map.on('resize moveend zoomend layeradd layerremove',
     adjustScalePosition);
 
-// GPS med kontinuerlig positionsuppdatering
+// ============================================
+// GPS med tre lägen
+// 0 = Av
+// 1 = GPS på, kartan kan flyttas fritt
+// 2 = Följ position
+// ============================================
+
+let gpsMode = 0;
 let gpsWatchId = null;
 let gpsMarker = null;
 let gpsCircle = null;
+let lastGpsLatLng = null;
+let gpsFirstFix = false;
 
-const gpsButton = L.control({ position: 'topleft' });
+const gpsControl = L.control({ position: 'topleft' });
 
-gpsButton.onAdd = function () {
-    const btn = L.DomUtil.create('button');
-    btn.innerHTML = '◎';
-    btn.title = 'Starta eller stoppa GPS';
+gpsControl.onAdd = function () {
+    const container = L.DomUtil.create(
+        'div', 'leaflet-bar leaflet-control'
+    );
 
-    btn.style.cssText = `
-        background: white;
-        width: 34px;
-        height: 34px;
-        border: 2px solid #aaa;
-        border-radius: 5px;
-        font-size: 24px;
-        cursor: pointer;
+    const btn = L.DomUtil.create(
+        'button', 'map-tool-button', container
+    );
+
+    // Hårkorssymbol
+    btn.innerHTML = `
+        <svg viewBox="0 0 24 24"
+             fill="none"
+             stroke="currentColor"
+             stroke-width="2"
+             stroke-linecap="round">
+            <circle cx="12" cy="12" r="8"></circle>
+            <circle cx="12" cy="12" r="2"></circle>
+            <path d="M12 1v4 M12 19v4
+                     M1 12h4 M19 12h4"></path>
+        </svg>
     `;
 
-    L.DomEvent.disableClickPropagation(btn);
+    btn.type = 'button';
+    btn.title = 'Starta GPS';
+    btn.setAttribute('aria-label', 'Starta GPS');
 
-    L.DomEvent.on(btn, 'click', function () {
+    L.DomEvent.disableClickPropagation(container);
+    L.DomEvent.disableScrollPropagation(container);
 
-        // Om GPS redan körs: stoppa den
+    function updateButton() {
+        btn.classList.remove('active', 'following');
+
+        if (gpsMode === 0) {
+            btn.title = 'GPS av. Tryck för att starta';
+            btn.setAttribute('aria-label', 'Starta GPS');
+        } else if (gpsMode === 1) {
+            btn.classList.add('active');
+            btn.title = 'GPS på. Tryck för att följa position';
+            btn.setAttribute('aria-label', 'Följ position');
+        } else {
+            btn.classList.add('following');
+            btn.title = 'Följer position. Tryck för att stoppa GPS';
+            btn.setAttribute('aria-label', 'Stoppa GPS');
+        }
+    }
+
+    function stopGps() {
         if (gpsWatchId !== null) {
             navigator.geolocation.clearWatch(gpsWatchId);
             gpsWatchId = null;
-            btn.style.background = 'white';
-            btn.title = 'Starta GPS';
-            return;
         }
 
+        gpsMode = 0;
+        gpsFirstFix = false;
+
+        // Ta bort GPS-symbolerna
+        if (gpsMarker) {
+            map.removeLayer(gpsMarker);
+            gpsMarker = null;
+        }
+
+        if (gpsCircle) {
+            map.removeLayer(gpsCircle);
+            gpsCircle = null;
+        }
+
+        lastGpsLatLng = null;
+        updateButton();
+    }
+
+    function startGps() {
         if (!navigator.geolocation) {
             alert('GPS stöds inte av webbläsaren.');
+            stopGps();
             return;
         }
 
-        let firstPosition = true;
-
-        btn.style.background = '#cce5ff';
-        btn.title = 'Stoppa GPS';
+        gpsMode = 1;
+        gpsFirstFix = true;
+        updateButton();
 
         gpsWatchId = navigator.geolocation.watchPosition(
             function (position) {
                 const lat = position.coords.latitude;
                 const lng = position.coords.longitude;
                 const accuracy = position.coords.accuracy;
-                const latlng = [lat, lng];
+                const latlng = L.latLng(lat, lng);
 
-                // Skapa eller flytta GPS-punkten
+                lastGpsLatLng = latlng;
+
                 if (!gpsMarker) {
                     gpsMarker = L.circleMarker(latlng, {
                         radius: 8,
                         color: 'white',
                         weight: 3,
                         fillColor: '#007bff',
-                        fillOpacity: 1
+                        fillOpacity: 1,
+                        interactive: false
                     }).addTo(map);
                 } else {
                     gpsMarker.setLatLng(latlng);
                 }
 
-                // Skapa eller uppdatera noggrannhetscirkeln
                 if (!gpsCircle) {
                     gpsCircle = L.circle(latlng, {
                         radius: accuracy,
                         color: '#007bff',
                         weight: 1,
                         fillColor: '#007bff',
-                        fillOpacity: 0.1
+                        fillOpacity: 0.1,
+                        interactive: false
                     }).addTo(map);
                 } else {
                     gpsCircle.setLatLng(latlng);
                     gpsCircle.setRadius(accuracy);
                 }
 
-                // Centrera bara vid första positionen
-                if (firstPosition) {
+                // Centrera bara vid första GPS-fixen
+                if (gpsFirstFix) {
                     map.setView(latlng, 16);
-                    firstPosition = false;
+                    gpsFirstFix = false;
+                }
+
+                // Följ kontinuerligt i läge 2
+                else if (gpsMode === 2) {
+                    map.panTo(latlng, {
+                        animate: true,
+                        duration: 0.5
+                    });
                 }
             },
             function (error) {
-                alert('GPS-fel: ' + error.message);
-
-                if (gpsWatchId !== null) {
-                    navigator.geolocation.clearWatch(gpsWatchId);
-                    gpsWatchId = null;
+                // Timeout kan vara tillfällig. Behåll spårningen.
+                if (error.code === 3) {
+                    console.warn('GPS-timeout:', error.message);
+                    return;
                 }
 
-                btn.style.background = 'white';
-                btn.title = 'Starta GPS';
+                alert('GPS-fel: ' + error.message);
+                stopGps();
             },
             {
                 enableHighAccuracy: true,
@@ -832,10 +1236,223 @@ gpsButton.onAdd = function () {
                 timeout: 15000
             }
         );
+    }
+
+    L.DomEvent.on(btn, 'click', function () {
+        if (gpsMode === 0) {
+            startGps();
+        } else if (gpsMode === 1) {
+            gpsMode = 2;
+
+            // Centrera direkt på senast kända position
+            if (lastGpsLatLng) {
+                map.panTo(lastGpsLatLng);
+            }
+
+            updateButton();
+        } else {
+            stopGps();
+        }
     });
 
-    return btn;
+    updateButton();
+    return container;
 };
 
-gpsButton.addTo(map);
+gpsControl.addTo(map);
+
+// ============================================
+// Mätverktyg för avstånd
+// ============================================
+
+let measuring = false;
+let measurePoints = [];
+let measureMarkers = [];
+
+const measureLine = L.polyline([], {
+    color: '#007bff',
+    weight: 3,
+    dashArray: '6, 5',
+    interactive: false
+}).addTo(map);
+
+const measureControl = L.control({
+    position: 'topleft'
+});
+
+measureControl.onAdd = function () {
+    const container = L.DomUtil.create(
+        'div', 'leaflet-bar leaflet-control'
+    );
+
+    const btn = L.DomUtil.create(
+        'button', 'map-tool-button', container
+    );
+
+    // Linjalsymbol
+    btn.innerHTML = `
+        <svg viewBox="0 0 24 24"
+             fill="none"
+             stroke="currentColor"
+             stroke-width="2"
+             stroke-linejoin="round">
+            <path d="M4 16L16 4L21 9L9 21Z"></path>
+            <path d="M13 7l3 3 M10 10l3 3
+                     M7 13l3 3"></path>
+        </svg>
+    `;
+
+    btn.type = 'button';
+    btn.title = 'Mät avstånd';
+    btn.setAttribute('aria-label', 'Mät avstånd');
+
+    L.DomEvent.disableClickPropagation(container);
+    L.DomEvent.disableScrollPropagation(container);
+
+    L.DomEvent.on(btn, 'click', function () {
+        measuring = !measuring;
+
+        btn.classList.toggle('active', measuring);
+        map.getContainer().classList.toggle(
+            'measuring', measuring
+        );
+
+        btn.title = measuring
+            ? 'Avsluta mätning'
+            : 'Mät avstånd';
+
+        if (measuring) {
+            infoControl.addTo(map);
+            updateMeasureInfo();
+        } else {
+            infoControl.remove();
+        }
+    });
+
+    return container;
+};
+
+measureControl.addTo(map);
+
+
+// Informationsruta för mätning
+const infoControl = L.control({
+    position: 'topright'
+});
+
+let infoDiv = null;
+
+infoControl.onAdd = function () {
+    infoDiv = L.DomUtil.create(
+        'div', 'measure-info leaflet-control'
+    );
+
+    L.DomEvent.disableClickPropagation(infoDiv);
+    L.DomEvent.disableScrollPropagation(infoDiv);
+
+    updateMeasureInfo();
+    return infoDiv;
+};
+
+
+// Beräkna total längd
+function getMeasureDistance() {
+    let distance = 0;
+
+    for (let i = 1; i < measurePoints.length; i++) {
+        distance += map.distance(
+            measurePoints[i - 1],
+            measurePoints[i]
+        );
+    }
+
+    return distance;
+}
+
+
+// Uppdatera informationsrutan
+function updateMeasureInfo() {
+    if (!infoDiv) return;
+
+    const distance = getMeasureDistance();
+
+    const formatted = distance >= 1000
+        ? (distance / 1000).toFixed(2) + ' km'
+        : Math.round(distance) + ' m';
+
+    infoDiv.innerHTML = `
+        <strong>Mät avstånd</strong>
+        <div style="margin-top:5px">
+            ${measurePoints.length} punkter
+        </div>
+        <div style="margin-top:5px">
+            <b>Sträcka: ${formatted}</b>
+        </div>
+        <button type="button" id="measureUndo">
+            Ångra
+        </button>
+        <button type="button" id="measureClear">
+            Rensa
+        </button>
+    `;
+
+    infoDiv.querySelector('#measureUndo')
+        .addEventListener('click', undoMeasurePoint);
+
+    infoDiv.querySelector('#measureClear')
+        .addEventListener('click', clearMeasurement);
+}
+
+
+// Lägg till en mätpunkt vid kartklick
+map.on('click', function (e) {
+    if (!measuring) return;
+
+    const latlng = e.latlng;
+    measurePoints.push(latlng);
+
+    const marker = L.circleMarker(latlng, {
+        radius: 5,
+        color: '#ffffff',
+        weight: 2,
+        fillColor: '#007bff',
+        fillOpacity: 1,
+        interactive: false
+    }).addTo(map);
+
+    measureMarkers.push(marker);
+
+    measureLine.setLatLngs(measurePoints);
+    updateMeasureInfo();
+});
+
+
+// Ångra senaste punkten
+function undoMeasurePoint() {
+    if (!measurePoints.length) return;
+
+    measurePoints.pop();
+
+    const marker = measureMarkers.pop();
+    if (marker) map.removeLayer(marker);
+
+    measureLine.setLatLngs(measurePoints);
+    updateMeasureInfo();
+}
+
+
+// Rensa hela mätningen
+function clearMeasurement() {
+    measurePoints = [];
+
+    measureMarkers.forEach(function(marker) {
+        map.removeLayer(marker);
+    });
+
+    measureMarkers = [];
+    measureLine.setLatLngs([]);
+
+    updateMeasureInfo();
+}
+
 </script></body></html>
