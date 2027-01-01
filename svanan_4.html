@@ -1,8 +1,9 @@
 <!doctype html>
 <html lang="en">
-<head>
+<head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' https://unpkg.com https://*.arcgis.com https://*.arcgisonline.com 'sha256-zyHlQif21Pi2aE/zTYfbkPHPc8vz7he6ISL2uqu5WTE='; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' https: data: blob:; connect-src 'self' https:; font-src 'self' https: data:; frame-src 'none'; upgrade-insecure-requests"/>
 <title>Svänan</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
@@ -320,7 +321,7 @@ html,body{height:100%;margin:0}
 <div class="col" style="flex:1"><div><b>Fotnoter/grupperingar:</b></div><div id="footnotes" style="margin-top:4px"></div></div>
 <div class="col">
     <div>
-       <b>Skapad av</b> Jonas Svensson med <a href="https://qgis.org/" target="_blank">QGIS</a>, <a href="https://plugins.qgis.org/plugins/HtmlMapExporter/" target="_blank"> HTML Web Map Exporter</a> och hjälp av <br>Microsoft Copilot med stöd för programmering och utformning.
+       <b>Skapad av</b> Jonas Svensson med <a href="https://qgis.org/" target="_blank" rel="noopener noreferrer">QGIS</a>, <a href="https://plugins.qgis.org/plugins/HtmlMapExporter/" target="_blank" rel="noopener noreferrer"> HTML Web Map Exporter</a> och hjälp av <br>Microsoft Copilot med stöd för programmering och utformning.
     </div>
 </div>
 </div></div>
@@ -459,7 +460,7 @@ function renderFootnotes(){
   const byLayer={};
   footnotes.forEach(function(fn){ if(!byLayer[fn.layer]) byLayer[fn.layer]=[]; byLayer[fn.layer].push(fn); });
   Object.keys(byLayer).forEach(function(layerName){
-    const h=document.createElement('div'); h.style.marginTop='6px'; h.innerHTML='<b>'+layerName+'</b>'; el.appendChild(h);
+    const h=document.createElement('div'); h.style.marginTop='6px'; const b=document.createElement('b'); b.textContent=layerName; h.appendChild(b); el.appendChild(h);
     byLayer[layerName].forEach(function(fn){ const d=document.createElement('div'); d.textContent=fn.n+': '+fn.text; el.appendChild(d); });
   });
 }
@@ -476,7 +477,7 @@ function buildLabelsForLayer(layerDef, group){
     if(!f.properties || !f.properties._label || !f.properties._labelPoint) return;
     const latlng=[f.properties._labelPoint[1], f.properties._labelPoint[0]];
     const text=String(f.properties._label);
-    const lbl=createLabelMarker(latlng, text, 'label', 20);
+    const lbl=createLabelMarker(latlng, escHtml(text), 'label', 20);
     lbl.addTo(group);
     const num=createLabelMarker(latlng, counter, 'label-num', 8);
     num.addTo(group);
@@ -1003,7 +1004,7 @@ toggleButton.addEventListener('click', function() {
 customControl.addTo(map);
 // Visa Esri-kreditering endast när Esri-bakgrunden används
 const esriCredit =
-    'Powered by <a href="https://www.esri.com" target="_blank">Esri</a>';
+    'Powered by <a href="https://www.esri.com" target="_blank" rel="noopener noreferrer">Esri</a>';
 
 function updateEsriCredit() {
     const esriVisible = map.hasLayer(esriGroup);
